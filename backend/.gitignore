@@ -1,0 +1,6 @@
+node_modules/
+.env
+uploads/products/*
+uploads/other-stores/*
+!uploads/products/.gitkeep
+!uploads/other-stores/.gitkeep
