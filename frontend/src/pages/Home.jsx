@@ -50,12 +50,12 @@ export default function Home() {
               </Link>
             </div>
 
-            {/* Mini stats row for mobile */}
-            <div className="reveal reveal-4" style={{ display:'flex', gap:'2rem', marginTop:'3rem', paddingTop:'2rem', borderTop:'1px solid rgba(255,246,248,0.1)' }}>
+            {/* Mini stats row for smaller screens */}
+            <div className="hero-mini-stats reveal reveal-4">
               {[['100+','Happy Clients'],['24h','Response Time'],['NG','Delivered To']].map(([n,l]) => (
                 <div key={l}>
                   <div style={{ fontFamily:'var(--font-display)', fontSize:'1.6rem', fontWeight:600, background:'linear-gradient(135deg, #FFABBC, var(--rose-soft))', WebkitBackgroundClip:'text', WebkitTextFillColor:'transparent', backgroundClip:'text', lineHeight:1 }}>{n}</div>
-                  <div style={{ fontSize:'0.58rem', color:'rgba(255,246,248,0.3)', letterSpacing:'0.1em', textTransform:'uppercase', marginTop:'0.3rem' }}>{l}</div>
+                  <div style={{ fontSize:'0.58rem', color:'rgba(255,246,248,0.68)', letterSpacing:'0.1em', textTransform:'uppercase', marginTop:'0.3rem' }}>{l}</div>
                 </div>
               ))}
             </div>
@@ -177,7 +177,7 @@ export default function Home() {
                 Fashion sourced from<br />
                 <span style={{ background:'linear-gradient(135deg, #FFABBC, var(--rose-soft), var(--rose))', WebkitBackgroundClip:'text', WebkitTextFillColor:'transparent', backgroundClip:'text' }}>the world's best stores</span>
               </div>
-              <div style={{ fontSize:'0.72rem', color:'rgba(255,246,248,0.25)', letterSpacing:'0.18em', textTransform:'uppercase', marginTop:'0.85rem' }}>delivered to your door</div>
+              <div style={{ fontSize:'0.72rem', color:'rgba(255,246,248,0.65)', letterSpacing:'0.18em', textTransform:'uppercase', marginTop:'0.85rem' }}>delivered to your door</div>
             </div>
             <div style={{ height:'1px', background:'linear-gradient(90deg, rgba(232,84,122,0.4), transparent)' }} />
           </div>
@@ -193,7 +193,7 @@ export default function Home() {
               <h2 className="h-display">We'll <em>Get It For You</em></h2>
               <p className="section-sub">Spotted something from a US store? We source, purchase and ship it directly to you.</p>
             </div>
-            <div className="product-grid" style={{ gridTemplateColumns:'repeat(auto-fill, minmax(250px, 1fr))' }}>
+            <div className="product-grid home-store-grid">
               {stores.map(p => (
                 <div key={p.id} className="store-card">
                   <div className="store-card-img">

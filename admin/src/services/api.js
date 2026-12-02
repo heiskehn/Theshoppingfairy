@@ -9,21 +9,14 @@ const api = axios.create({
 api.interceptors.request.use(config => {
   const token = localStorage.getItem('tsf_admin_token')
   if (token) config.headers.Authorization = `Bearer ${token}`
-  // Debug: log every outgoing request
-  console.log(`[API] ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`, config.data || '')
   return config
 })
 
 api.interceptors.response.use(
-  res => {
-    console.log(`[API] ✅ ${res.status}`, res.config.url, res.data)
-    return res
-  },
+  res => res,
   err => {
     const status = err.response?.status
     const url = err.config?.url
-
-    console.error(`[API] ❌ ${status}`, url, err.response?.data)
 
     // Only auto-redirect to login on 401 if it's NOT the login endpoint itself
     if (status === 401 && url !== '/auth/login') {

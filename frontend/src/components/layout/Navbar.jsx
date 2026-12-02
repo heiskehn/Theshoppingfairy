@@ -67,7 +67,7 @@ export default function Navbar() {
             ))}
             <div style={{ marginTop:'auto', paddingTop:'2rem' }}>
               <button className="btn btn-primary" style={{ width:'100%', justifyContent:'center' }}
-                onClick={() => { setMobileOpen(false); }}>
+                onClick={() => { setMobileOpen(false); setOpen(true) }}>
                 <ShoppingBag size={15} /> View Cart {count > 0 && `(${count})`}
               </button>
             </div>

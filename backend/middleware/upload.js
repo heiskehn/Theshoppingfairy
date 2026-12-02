@@ -23,7 +23,9 @@ const fileFilter = (req, file, cb) => {
   const ext = allowed.test(path.extname(file.originalname).toLowerCase());
   const mime = allowed.test(file.mimetype);
   if (ext && mime) return cb(null, true);
-  cb(new Error('Only image files are allowed (jpeg, jpg, png, webp)'));
+  const err = new Error('Only image files are allowed (jpeg, jpg, png, webp)');
+  err.statusCode = 400;
+  cb(err);
 };
 
 const maxSizeMB = parseInt(process.env.MAX_FILE_SIZE_MB || '5');

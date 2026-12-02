@@ -91,7 +91,7 @@ export default function Checkout() {
           </form>
 
           {/* Summary */}
-          <div>
+          <div className="checkout-summary">
             <div className="summary-card">
               <div className="summary-title">Order Summary</div>
               {items.map(item => (

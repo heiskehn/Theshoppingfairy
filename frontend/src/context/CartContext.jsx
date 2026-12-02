@@ -16,7 +16,9 @@ export const CartProvider = ({ children }) => {
     const key = `${product.id}-${size}-${color}`
     setItems(prev => {
       const existing = prev.find(i => i.key === key)
-      if (existing) return prev.map(i => i.key === key ? { ...i, quantity: i.quantity + qty } : i)
+      if (existing) return prev.map(i => i.key === key
+        ? { ...i, stock: product.stock_quantity, quantity: Math.min(i.quantity + qty, product.stock_quantity ?? Infinity) }
+        : i)
       return [...prev, {
         key,
         product_id: product.id,
@@ -25,6 +27,7 @@ export const CartProvider = ({ children }) => {
         image: product.primary_image || product.images?.[0]?.image_url || null,
         selected_size: size,
         selected_color: color,
+        stock: product.stock_quantity,
         quantity: qty,
       }]
     })
@@ -35,7 +38,7 @@ export const CartProvider = ({ children }) => {
 
   const updateQty = (key, qty) => {
     if (qty < 1) { removeItem(key); return }
-    setItems(prev => prev.map(i => i.key === key ? { ...i, quantity: qty } : i))
+    setItems(prev => prev.map(i => i.key === key ? { ...i, quantity: Math.min(qty, i.stock ?? Infinity) } : i))
   }
 
   const clearCart = () => setItems([])

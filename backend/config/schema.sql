@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS products (
   stock_quantity INT DEFAULT 0,
   available_sizes JSON,       -- e.g. ["XS","S","M","L","XL"]
   available_colors JSON,      -- e.g. ["Black","White","Nude"]
+  color_swatches JSON,        -- e.g. {"Nude":"#d4a88e"}
   is_active BOOLEAN DEFAULT TRUE,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -84,6 +85,7 @@ CREATE TABLE IF NOT EXISTS orders (
   additional_note TEXT,
   total_amount DECIMAL(12, 2) NOT NULL,
   status ENUM('Pending', 'Confirmed', 'Processing', 'Shipped', 'Completed', 'Cancelled') DEFAULT 'Pending',
+  stock_deducted BOOLEAN NOT NULL DEFAULT FALSE,  -- TRUE once stock has been taken for this order
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_reference (reference_number),

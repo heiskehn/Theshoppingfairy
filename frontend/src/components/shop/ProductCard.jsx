@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { formatCurrency } from '../../utils/format'
 import { ImageOff } from 'lucide-react'
+import { swatchBackground } from '../../utils/colors'
 
 export default function ProductCard({ product }) {
   const navigate = useNavigate()
@@ -13,6 +14,7 @@ export default function ProductCard({ product }) {
           ? <img src={product.primary_image} alt={product.name} loading="lazy" />
           : <div className="product-card-img-placeholder"><ImageOff size={28} /><span>No Image</span></div>
         }
+        {product.stock_quantity <= 0 && <span className="product-badge" style={{ left:'auto', right:'0.75rem' }}>Sold out</span>}
         {product.category && <span className="product-badge">{product.category}</span>}
         <div className="product-card-hover-layer">
           <button className="product-quick-btn" onClick={e => { e.stopPropagation(); navigate(`/shop/${product.id}`) }}>
@@ -28,8 +30,8 @@ export default function ProductCard({ product }) {
           {colors.length > 0 && (
             <div className="color-dots">
               {colors.slice(0, 4).map(c => (
-                <div key={c} className="color-dot" title={c}
-                  style={{ background: c.toLowerCase().replace(/\s/g,'') === 'nude' ? '#D4A88E' : c.toLowerCase().replace(/\s/g,'') === 'white' ? '#F5F5F5' : c.toLowerCase() }} />
+                <div key={c} className={`color-dot${swatchBackground(c, product.color_swatches) ? '' : ' color-dot-unknown'}`} title={c}
+                  style={{ background: swatchBackground(c, product.color_swatches) || undefined }} />
               ))}
             </div>
           )}

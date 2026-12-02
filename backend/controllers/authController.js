@@ -49,12 +49,12 @@ const changePassword = async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
     if (!currentPassword || !newPassword) return error(res, 'Both passwords are required', 400);
-    if (newPassword.length < 8) return error(res, 'New password must be at least 8 characters', 400);
+    if (typeof newPassword !== 'string' || newPassword.length < 8) return error(res, 'New password must be at least 8 characters', 400);
 
     const [rows] = await pool.query('SELECT * FROM admins WHERE id = ?', [req.admin.id]);
     const admin = rows[0];
     const valid = await bcrypt.compare(currentPassword, admin.password_hash);
-    if (!valid) return error(res, 'Current password is incorrect', 401);
+    if (!valid) return error(res, 'Current password is incorrect', 400);
 
     const hash = await bcrypt.hash(newPassword, 12);
     await pool.query('UPDATE admins SET password_hash = ? WHERE id = ?', [hash, req.admin.id]);

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import ColourValues from '../components/ui/ColourValues'
 import api from '../services/api'
 import { formatCurrency, truncate } from '../utils/format'
 import StatusBadge from '../components/ui/StatusBadge'
@@ -42,18 +43,29 @@ function ImageDropzone({ files, onDrop, onRemove }) {
   )
 }
 
-const defaultForm = { name:'', category:'', type:'', price:'', description:'', stock_quantity:'0', available_sizes:[], available_colors:[], is_active:true }
+const defaultForm = { name:'', category:'', type:'', price:'', description:'', stock_quantity:'0', available_sizes:[], available_colors:[], color_swatches:{}, is_active:true }
 
 function ProductModal({ product, onClose, onSaved }) {
   const editing = !!product?.id
   const [form, setForm] = useState(editing ? {
     name: product.name, category: product.category, type: product.type || '', price: product.price,
     description: product.description || '', stock_quantity: product.stock_quantity,
-    available_sizes: product.available_sizes || [], available_colors: product.available_colors || [], is_active: product.is_active
+    available_sizes: product.available_sizes || [], available_colors: product.available_colors || [],
+    color_swatches: product.color_swatches || {}, is_active: Boolean(product.is_active)
   } : defaultForm)
   const [files, setFiles] = useState([])
-  const [existingImages, setExistingImages] = useState(product?.images || [])
+  const [existingImages, setExistingImages] = useState([])
   const [loading, setLoading] = useState(false)
+
+  // The product list only carries the main picture, so fetch the full set
+  const loadImages = useCallback(async () => {
+    try {
+      const res = await api.get(`/products/admin/${product.id}`)
+      setExistingImages(res.data.data.images)
+    } catch { toast.error('Failed to load images') }
+  }, [product?.id])
+
+  useEffect(() => { if (editing) loadImages() }, [editing, loadImages])
 
   const submit = async e => {
     e.preventDefault()
@@ -61,7 +73,7 @@ function ProductModal({ product, onClose, onSaved }) {
     try {
       const fd = new FormData()
       Object.entries(form).forEach(([k, v]) => {
-        if (Array.isArray(v)) fd.append(k, JSON.stringify(v))
+        if (v !== null && typeof v === 'object') fd.append(k, JSON.stringify(v))
         else fd.append(k, v)
       })
       files.forEach(f => fd.append('images', f))
@@ -83,15 +95,17 @@ function ProductModal({ product, onClose, onSaved }) {
   const deleteImage = async (imgId) => {
     try {
       await api.delete(`/products/images/${imgId}`)
-      setExistingImages(imgs => imgs.filter(i => i.id !== imgId))
       toast.success('Image removed')
+      await loadImages()
+      onSaved()
     } catch { toast.error('Failed to remove image') }
   }
 
   const setPrimary = async (imgId) => {
     try {
       await api.put(`/products/images/${imgId}/primary`)
-      setExistingImages(imgs => imgs.map(i => ({ ...i, is_primary: i.id === imgId })))
+      await loadImages()
+      onSaved()
     } catch { toast.error('Failed to set primary') }
   }
 
@@ -130,7 +144,8 @@ function ProductModal({ product, onClose, onSaved }) {
             <div className="form-row">
               <div className="form-group">
                 <label className="form-label">Stock Quantity</label>
-                <input className="form-input" type="number" min="0" value={form.stock_quantity} onChange={e => setForm(f => ({...f, stock_quantity:e.target.value}))} />
+                <input className="form-input" type="number" min="0" step="1" value={form.stock_quantity} onChange={e => setForm(f => ({...f, stock_quantity:e.target.value}))} />
+                <div className="form-hint">Customers see "Sold out" at 0</div>
               </div>
               <div className="form-group" style={{ display:'flex', flexDirection:'column', justifyContent:'flex-end' }}>
                 <label style={{ display:'flex', alignItems:'center', gap:'0.5rem', cursor:'pointer', paddingBottom:'0.65rem' }}>
@@ -154,6 +169,8 @@ function ProductModal({ product, onClose, onSaved }) {
                 <TagsInput value={form.available_colors} onChange={v => setForm(f => ({...f, available_colors:v}))} placeholder="Type color, press Enter (e.g. Black, Nude)" />
               </div>
             </div>
+
+            <ColourValues colours={form.available_colors} swatches={form.color_swatches} onChange={v => setForm(f => ({...f, color_swatches:v}))} />
 
             {editing && existingImages.length > 0 && (
               <div className="form-group">
@@ -224,17 +241,15 @@ export default function Products() {
       toast.success('Product deleted')
       setDeleteTarget(null)
       load()
-    } catch { toast.error('Failed to delete product') } finally { setDeleting(false) }
+    } catch (err) { toast.error(err.response?.data?.message || 'Failed to delete product') } finally { setDeleting(false) }
   }
 
   const toggleActive = async (product) => {
     try {
-      const fd = new FormData()
-      Object.entries({ name: product.name, category: product.category, price: product.price, stock_quantity: product.stock_quantity, is_active: !product.is_active }).forEach(([k,v]) => fd.append(k, v))
-      await api.put(`/products/${product.id}`, fd, { headers:{'Content-Type':'multipart/form-data'} })
+      await api.put(`/products/${product.id}`, { is_active: !product.is_active })
       toast.success(`Product ${!product.is_active ? 'activated' : 'deactivated'}`)
       load()
-    } catch { toast.error('Failed to update') }
+    } catch (err) { toast.error(err.response?.data?.message || 'Failed to update') }
   }
 
   return (

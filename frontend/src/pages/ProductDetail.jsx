@@ -6,12 +6,13 @@ import { formatCurrency } from '../utils/format'
 import ProductCard from '../components/shop/ProductCard'
 import Spinner from '../components/ui/Spinner'
 import toast from 'react-hot-toast'
+import { swatchBackground } from '../utils/colors'
 import { ShoppingBag, ArrowLeft, Minus, Plus, ImageOff } from 'lucide-react'
 
 export default function ProductDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { addItem } = useCart()
+  const { items, addItem } = useCart()
   const [product, setProduct] = useState(null)
   const [loading, setLoading] = useState(true)
   const [activeImg, setActiveImg] = useState(0)
@@ -32,9 +33,17 @@ export default function ProductDetail() {
   const sizes = Array.isArray(product.available_sizes) ? product.available_sizes : []
   const colors = Array.isArray(product.available_colors) ? product.available_colors : []
 
+  const stock = product.stock_quantity
+  const soldOut = stock <= 0
+  const inBag = items.filter(i => i.product_id === product.id).reduce((sum, i) => sum + i.quantity, 0)
+
   const addToBag = () => {
     if (sizes.length > 0 && !size) { toast.error('Please select a size'); return }
     if (colors.length > 0 && !color) { toast.error('Please select a color'); return }
+    if (inBag + qty > stock) {
+      toast.error(inBag ? `Only ${stock} in stock, and your bag has ${inBag}` : `Only ${stock} in stock`)
+      return
+    }
     addItem(product, size, color, qty)
     toast.success(`Added to bag!`)
   }
@@ -82,7 +91,14 @@ export default function ProductDetail() {
             {colors.length > 0 && (
               <div style={{ marginBottom:'1.5rem' }}>
                 <div className="option-label">Color {color && `— ${color}`}</div>
-                <div className="option-chips">{colors.map(c => <button key={c} className={`option-chip${color===c?' selected':''}`} onClick={() => setColor(c)}>{c}</button>)}</div>
+                <div className="option-chips">{colors.map(c => {
+                  const background = swatchBackground(c, product.color_swatches)
+                  return (
+                    <button key={c} className={`option-chip${color===c?' selected':''}`} onClick={() => setColor(c)}>
+                      {background && <span className="color-dot" style={{ background }} />}{c}
+                    </button>
+                  )
+                })}</div>
               </div>
             )}
 
@@ -90,10 +106,10 @@ export default function ProductDetail() {
               <div className="qty-control">
                 <button className="qty-btn" onClick={() => setQty(q=>Math.max(1,q-1))}><Minus size={12} /></button>
                 <span className="qty-val">{qty}</span>
-                <button className="qty-btn" onClick={() => setQty(q=>q+1)}><Plus size={12} /></button>
+                <button className="qty-btn" onClick={() => setQty(q=>Math.max(1, Math.min(q+1, stock)))}><Plus size={12} /></button>
               </div>
-              <button className="btn btn-primary add-to-bag" onClick={addToBag}>
-                <ShoppingBag size={16} /> Add to Bag
+              <button className="btn btn-primary add-to-bag" onClick={addToBag} disabled={soldOut}>
+                <ShoppingBag size={16} /> {soldOut ? 'Sold Out' : 'Add to Bag'}
               </button>
             </div>
 

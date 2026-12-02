@@ -13,7 +13,7 @@ function ProductModal({ product, onClose, onSaved }) {
   const editing = !!product?.id
   const [form, setForm] = useState({
     name: product?.name || '', store_name: product?.store_name || '', store_link: product?.store_link || '',
-    category: product?.category || '', estimated_price: product?.estimated_price || '', is_active: product?.is_active ?? true,
+    category: product?.category || '', estimated_price: product?.estimated_price || '', is_active: Boolean(product?.is_active ?? true),
   })
   const [file, setFile] = useState(null)
   const [loading, setLoading] = useState(false)

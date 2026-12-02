@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { useOutletContext } from 'react-router-dom'
 import api from '../services/api'
 import { formatCurrency, formatDateTime } from '../utils/format'
 import StatusBadge from '../components/ui/StatusBadge'
@@ -20,7 +21,7 @@ function RequestDetail({ req, onClose, onStatusChange }) {
     try {
       await api.put(`/personal-shopper/admin/${req.id}/status`, { status })
       toast.success('Status updated'); onStatusChange(req.id, status); onClose()
-    } catch { toast.error('Failed to update') } finally { setSaving(false) }
+    } catch (err) { toast.error(err.response?.data?.message || 'Failed to update') } finally { setSaving(false) }
   }
 
   return (
@@ -74,6 +75,7 @@ function RequestDetail({ req, onClose, onStatusChange }) {
 }
 
 export default function PersonalShopper() {
+  const { refreshStats } = useOutletContext()
   const [requests, setRequests] = useState([])
   const [pagination, setPagination] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -109,7 +111,7 @@ export default function PersonalShopper() {
     setDeleting(true)
     try {
       await api.delete(`/personal-shopper/admin/${deleteTarget.id}`)
-      toast.success('Request deleted'); setDeleteTarget(null); load()
+      toast.success('Request deleted'); setDeleteTarget(null); load(); refreshStats()
     } catch { toast.error('Failed to delete') } finally { setDeleting(false) }
   }
 
@@ -164,7 +166,7 @@ export default function PersonalShopper() {
         </>
       )}
 
-      {selected && <RequestDetail req={selected} onClose={() => setSelected(null)} onStatusChange={(id, s) => setRequests(rs => rs.map(r => r.id === id ? {...r, status:s} : r))} />}
+      {selected && <RequestDetail req={selected} onClose={() => setSelected(null)} onStatusChange={(id, s) => { setRequests(rs => rs.map(r => r.id === id ? {...r, status:s} : r)); refreshStats() }} />}
       {deleteTarget && <ConfirmDialog title="Delete Request?" message={`Request ${deleteTarget.reference_number} will be permanently deleted.`} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} loading={deleting} />}
     </div>
   )

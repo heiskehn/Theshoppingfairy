@@ -30,13 +30,24 @@ mysql -u root -p < config/schema.sql
 
 ### 4. Create Admin Account
 ```bash
-node utils/createAdmin.js
+node utils/createAdmin.js you@example.com "a-strong-password"   # 8+ characters
 ```
+(Or set `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` and run it with no arguments.)
 
 ### 5. (Optional) Load Sample Data
 ```bash
 mysql -u root -p theshoppingfairy < config/seed.sql
 ```
+The sample data contains no admin account; use step 4 for that.
+
+### Upgrading a database made with the older schema
+```bash
+mysql -u root -p theshoppingfairy < config/migrations/001_stock_and_colours.sql
+```
+Run it once. New installs do not need it.
+
+### How stock works
+Stock is reduced when staff move an order to Confirmed, Processing, Shipped or Completed, not when a customer submits it. It is given back if the order goes back to Pending or Cancelled, or if a Confirmed/Processing order is deleted. If there is not enough stock, the status change is refused with a message.
 
 ### 6. Start the Server
 ```bash

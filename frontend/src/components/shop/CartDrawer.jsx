@@ -43,7 +43,7 @@ export default function CartDrawer() {
                     <div className="qty-control" style={{ marginTop:'0.5rem' }}>
                       <button className="qty-btn" onClick={() => updateQty(item.key, item.quantity - 1)}><Minus size={10} /></button>
                       <span className="qty-val">{item.quantity}</span>
-                      <button className="qty-btn" onClick={() => updateQty(item.key, item.quantity + 1)}><Plus size={10} /></button>
+                      <button className="qty-btn" disabled={item.stock != null && item.quantity >= item.stock} title={item.stock != null && item.quantity >= item.stock ? `Only ${item.stock} in stock` : undefined} onClick={() => updateQty(item.key, item.quantity + 1)}><Plus size={10} /></button>
                       <button style={{ background:'none', border:'none', cursor:'pointer', color:'var(--text-muted)', marginLeft:'0.5rem', padding:'0.25rem', transition:'color 0.2s' }} onMouseEnter={e => e.target.style.color='var(--pink)'} onMouseLeave={e => e.target.style.color='var(--text-muted)'} onClick={() => removeItem(item.key)}><Trash2 size={14} /></button>
                     </div>
                   </div>

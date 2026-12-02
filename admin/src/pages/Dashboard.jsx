@@ -67,7 +67,7 @@ export default function Dashboard() {
       </div>
 
       {/* Recent activity */}
-      <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:'1.25rem' }}>
+      <div className="activity-grid">
         {/* Recent orders */}
         <div className="card">
           <h2 className="section-title">Recent Orders</h2>

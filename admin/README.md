@@ -35,12 +35,12 @@ npm run build
 # Output in /dist — deploy to any static host or serve via Express
 ```
 
-## Default Admin Credentials
+## Admin login
+There is no default account. Create one from the backend folder:
+```bash
+node utils/createAdmin.js you@example.com "a-strong-password"
 ```
-Email:    admin@theshoppingfairy.com
-Password: Admin@2024
-```
-**Change this password after first login via Settings or the backend createAdmin script.**
+Change the password any time with the "Change password" button in the sidebar.
 
 ## Pages
 

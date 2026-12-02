@@ -263,22 +263,25 @@ img { max-width: 100%; display: block; }
   -webkit-background-clip: text; -webkit-text-fill-color: transparent;
   background-clip: text;
   display: block;
+  padding-bottom: 0.18em; margin-bottom: -0.1em;
 }
 .hero-title-ghost {
-  -webkit-text-stroke: 1.5px rgba(255,255,255,0.1);
-  -webkit-text-fill-color: transparent;
+  color: rgba(255,246,248,0.6);
   font-weight: 300; display: block;
   letter-spacing: -0.02em;
 }
 
 .hero-sub {
   font-size: 1rem; font-weight: 300;
-  color: rgba(255,246,248,0.42);
+  color: rgba(255,246,248,0.76);
   max-width: 420px; line-height: 1.9;
   margin-bottom: 3rem;
 }
 
 .hero-ctas { display: flex; gap: 1rem; flex-wrap: wrap; }
+
+/* Compact stats, shown only when the right-hand card is hidden */
+.hero-mini-stats { display: none; gap: 2rem; flex-wrap: wrap; margin-top: 3rem; padding-top: 2rem; border-top: 1px solid rgba(255,246,248,0.1); }
 
 /* Right side panel */
 .hero-right { display: flex; flex-direction: column; gap: 1.25rem; }
@@ -307,7 +310,7 @@ img { max-width: 100%; display: block; }
   color: rgba(255,246,248,0.9); line-height: 1.28;
   margin-bottom: 0.45rem;
 }
-.hero-glass-sub { font-size: 0.78rem; color: rgba(255,246,248,0.28); font-weight: 300; margin-bottom: 1.75rem; letter-spacing: 0.02em; }
+.hero-glass-sub { font-size: 0.78rem; color: rgba(255,246,248,0.68); font-weight: 300; margin-bottom: 1.75rem; letter-spacing: 0.02em; }
 
 .hero-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 .hero-stat {
@@ -325,11 +328,11 @@ img { max-width: 100%; display: block; }
   -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
   line-height: 1;
 }
-.hero-stat-l { font-size: 0.6rem; color: rgba(255,246,248,0.28); letter-spacing: 0.1em; text-transform: uppercase; margin-top: 0.35rem; }
+.hero-stat-l { font-size: 0.6rem; color: rgba(255,246,248,0.68); letter-spacing: 0.1em; text-transform: uppercase; margin-top: 0.35rem; }
 
 .hero-live {
   display: flex; align-items: center; gap: 0.7rem;
-  font-size: 0.73rem; color: rgba(255,246,248,0.45); letter-spacing: 0.02em;
+  font-size: 0.73rem; color: rgba(255,246,248,0.72); letter-spacing: 0.02em;
   padding: 1rem 1.5rem;
   background: rgba(255,255,255,0.025);
   border: 1px solid rgba(255,255,255,0.06);
@@ -478,7 +481,7 @@ img { max-width: 100%; display: block; }
   font-size: 0.95rem; font-weight: 300; color: var(--text-soft);
   max-width: 520px; margin: 1rem auto 0; line-height: 1.8;
 }
-.section-sub-light { color: rgba(255,246,248,0.38); }
+.section-sub-light { color: rgba(255,246,248,0.72); }
 
 /* ════════════════════════════════
    FEATURE CARDS
@@ -609,6 +612,9 @@ img { max-width: 100%; display: block; }
   transition: transform 0.2s var(--ease-bounce);
 }
 .color-dot:hover { transform: scale(1.5); }
+/* striped dot for a colour that has no value set */
+.color-dot-unknown { background: repeating-linear-gradient(45deg, #d9cdd2 0 2px, #fff 2px 4px); }
+.option-chip .color-dot { display: inline-block; vertical-align: -2px; margin-right: 0.45rem; }
 
 /* ════════════════════════════════
    STORE CARDS
@@ -627,6 +633,7 @@ img { max-width: 100%; display: block; }
 .store-title { font-family: var(--font-display); font-size: 1.15rem; font-weight: 500; color: var(--text-ink); margin-bottom: 0.35rem; line-height: 1.25; }
 .store-price { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.9rem; }
 .store-btns { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.product-grid.home-store-grid { grid-template-columns: repeat(auto-fit, minmax(250px, 290px)); justify-content: center; }
 
 /* ════════════════════════════════
    PAGE HERO (INNER PAGES)
@@ -656,7 +663,7 @@ img { max-width: 100%; display: block; }
   letter-spacing: -0.025em;
 }
 .page-hero-title em { font-style: italic; color: var(--rose-soft); }
-.page-hero-sub { color: rgba(255,246,248,0.35); font-size: 0.9rem; margin-top: 0.75rem; font-weight: 300; max-width: 500px; line-height: 1.8; }
+.page-hero-sub { color: rgba(255,246,248,0.72); font-size: 0.9rem; margin-top: 0.75rem; font-weight: 300; max-width: 500px; line-height: 1.8; }
 
 /* ════════════════════════════════
    FILTERS
@@ -706,7 +713,7 @@ textarea.form-input { resize: vertical; min-height: 110px; }
 /* ════════════════════════════════
    PRODUCT DETAIL
 ════════════════════════════════ */
-.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5.5rem; padding: 4rem 0; align-items: start; }
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5.5rem; padding: 0 0 2rem; align-items: start; }
 .gallery-main {
   aspect-ratio: 3/4; border-radius: var(--r-lg); overflow: hidden;
   background: linear-gradient(155deg, var(--rose-pale), var(--champagne));
@@ -747,7 +754,8 @@ textarea.form-input { resize: vertical; min-height: 110px; }
 }
 .qty-btn:hover { background: var(--rose); color: white; border-color: var(--rose); box-shadow: var(--sh-rose); transform: scale(1.12); }
 .qty-val { font-size: 1.05rem; font-weight: 600; min-width: 30px; text-align: center; color: var(--text-ink); }
-.add-to-bag { flex: 1; padding: 1rem; font-size: 0.82rem; }
+.add-to-bag { flex: 1; justify-content: center; padding: 1rem; font-size: 0.82rem; }
+.add-to-bag:disabled { opacity: 0.55; cursor: not-allowed; transform: none; box-shadow: none; }
 
 .payment-note {
   padding: 1.4rem 1.6rem;
@@ -882,11 +890,11 @@ textarea.form-input { resize: vertical; min-height: 110px; }
 .footer-grid { display: grid; grid-template-columns: 1.8fr 1fr 1fr; gap: 4rem; margin-bottom: 3.5rem; position: relative; z-index: 1; }
 .footer-logo { font-family: var(--font-display); font-size: 1.65rem; color: white; margin-bottom: 1rem; font-weight: 500; }
 .footer-logo-pink { font-style: italic; color: var(--rose-soft); }
-.footer-tagline { font-size: 0.82rem; color: rgba(255,246,248,0.28); line-height: 1.85; font-weight: 300; max-width: 280px; }
+.footer-tagline { font-size: 0.82rem; color: rgba(255,246,248,0.68); line-height: 1.85; font-weight: 300; max-width: 280px; }
 .footer-col-title { font-size: 0.6rem; font-weight: 700; letter-spacing: 0.26em; text-transform: uppercase; color: var(--rose-soft); margin-bottom: 1.25rem; }
-.footer-link { display: block; font-size: 0.82rem; color: rgba(255,246,248,0.35); padding: 0.28rem 0; transition: color 0.22s; }
+.footer-link { display: block; font-size: 0.82rem; color: rgba(255,246,248,0.72); padding: 0.28rem 0; transition: color 0.22s; }
 .footer-link:hover { color: var(--rose-soft); }
-.footer-bottom { border-top: 1px solid rgba(255,246,248,0.07); padding-top: 2rem; display: flex; justify-content: space-between; align-items: center; font-size: 0.7rem; color: rgba(255,246,248,0.18); flex-wrap: wrap; gap: 0.5rem; position: relative; z-index: 1; }
+.footer-bottom { border-top: 1px solid rgba(255,246,248,0.07); padding-top: 2rem; display: flex; justify-content: space-between; align-items: center; font-size: 0.7rem; color: rgba(255,246,248,0.58); flex-wrap: wrap; gap: 0.5rem; position: relative; z-index: 1; }
 
 /* ════════════════════════════════
    MOBILE DRAWER
@@ -938,7 +946,9 @@ textarea.form-input { resize: vertical; min-height: 110px; }
 @media (max-width: 1140px) {
   .hero-inner { grid-template-columns: 1fr; gap: 3.5rem; }
   .hero-right { display: none; }
+  .hero-mini-stats { display: flex; }
   .checkout-layout { grid-template-columns: 1fr; }
+  .checkout-summary { order: -1; } /* order summary above the form and submit button */
   .summary-card { position: static; }
   .features-grid { grid-template-columns: 1fr; }
   .shopper-steps { grid-template-columns: 1fr; }
@@ -954,6 +964,7 @@ textarea.form-input { resize: vertical; min-height: 110px; }
   .hero-ctas { flex-direction: column; align-items: flex-start; }
   .hero-title { font-size: clamp(3rem, 11vw, 4.5rem); }
   .product-grid { grid-template-columns: repeat(2, 1fr); gap: 1.1rem; }
+  .product-grid.home-store-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .detail-grid { grid-template-columns: 1fr; gap: 3rem; }
   .form-row { grid-template-columns: 1fr; }
   .footer-grid { grid-template-columns: 1fr; gap: 2.5rem; }
@@ -961,6 +972,8 @@ textarea.form-input { resize: vertical; min-height: 110px; }
 }
 @media (max-width: 480px) {
   .product-grid { gap: 0.85rem; }
+  .home-store-grid .store-card-body { padding: 0.9rem 0.85rem 1.1rem; }
+  .home-store-grid .store-btns .btn { width: 100%; justify-content: center; padding-left: 0.5rem; padding-right: 0.5rem; }
   .cart-drawer { max-width: 100%; }
   .modal-box { border-radius: var(--r-lg); }
   .mobile-panel { width: 290px; }

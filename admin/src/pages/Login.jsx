@@ -19,30 +19,21 @@ export default function Login() {
     setErrorMsg('')
     setLoading(true)
 
-    console.log('[Login] Form submitted:', form.email)
-
     try {
-      const user = await login(form.email, form.password)
-      console.log('[Login] Success, user:', user)
+      await login(form.email, form.password)
       toast.success('Welcome back!')
       navigate('/dashboard', { replace: true })
     } catch (err) {
-      console.error('[Login] Error full object:', err)
-      console.error('[Login] err.response:', err.response)
-      console.error('[Login] err.message:', err.message)
-      console.error('[Login] err.code:', err.code)
-
       let msg = 'Login failed'
 
       if (!err.response) {
-        // Network error - backend not reachable
-        msg = `Cannot reach backend. Is it running on port 5000? (${err.message})`
+        msg = 'Cannot reach the server. Check your connection and try again.'
       } else if (err.response.status === 401) {
         msg = 'Wrong email or password'
       } else if (err.response.status === 400) {
         msg = err.response.data?.message || 'Email and password are required'
       } else if (err.response.status === 500) {
-        msg = 'Server error — check your backend terminal for details'
+        msg = 'Server error. Please try again.'
       } else {
         msg = err.response.data?.message || `Error ${err.response.status}`
       }
@@ -82,7 +73,7 @@ export default function Login() {
                   className="form-input"
                   style={{ paddingLeft:'2.25rem' }}
                   type="email"
-                  placeholder="admin@theshoppingfairy.com"
+                  placeholder="you@example.com"
                   value={form.email}
                   onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
                   autoComplete="email"
@@ -125,12 +116,6 @@ export default function Login() {
             </button>
           </form>
 
-          {/* Debug helper — remove in production */}
-          <div style={{ marginTop:'1.5rem', padding:'0.75rem', background:'var(--bg-elevated)', borderRadius:'var(--radius-sm)', fontSize:'0.72rem', color:'var(--text-muted)' }}>
-            <strong style={{ color:'var(--text-secondary)' }}>Debug info</strong><br />
-            API target: <code>http://localhost:5000/api</code><br />
-            Open browser DevTools → Network tab, then click Sign In to see the raw request.
-          </div>
         </div>
 
         <p style={{ textAlign:'center', fontSize:'0.75rem', color:'var(--text-muted)', marginTop:'1.5rem' }}>

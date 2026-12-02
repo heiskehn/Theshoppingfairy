@@ -10,15 +10,12 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const token = localStorage.getItem('tsf_admin_token')
     const stored = localStorage.getItem('tsf_admin_user')
-    console.log('[Auth] Init — token:', token ? 'found' : 'none', '| user:', stored || 'none')
     if (token && stored) {
       try {
         const parsed = JSON.parse(stored)
         setAdmin(parsed)
         api.defaults.headers.common['Authorization'] = `Bearer ${token}`
-        console.log('[Auth] Restored session for:', parsed.email)
       } catch (e) {
-        console.warn('[Auth] Failed to parse stored user, clearing')
         localStorage.removeItem('tsf_admin_token')
         localStorage.removeItem('tsf_admin_user')
       }
@@ -27,16 +24,13 @@ export const AuthProvider = ({ children }) => {
   }, [])
 
   const login = async (email, password) => {
-    console.log('[Auth] Attempting login for:', email)
     const res = await api.post('/auth/login', { email, password })
-    console.log('[Auth] Login response:', res.data)
 
     const { token, admin: user } = res.data.data
     localStorage.setItem('tsf_admin_token', token)
     localStorage.setItem('tsf_admin_user', JSON.stringify(user))
     api.defaults.headers.common['Authorization'] = `Bearer ${token}`
     setAdmin(user)
-    console.log('[Auth] Login success, admin set:', user)
     return user
   }
 

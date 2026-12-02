@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { useOutletContext } from 'react-router-dom'
 import api from '../services/api'
 import { formatCurrency, formatDateTime, truncate } from '../utils/format'
 import StatusBadge from '../components/ui/StatusBadge'
@@ -22,7 +23,7 @@ function OrderDetail({ order, onClose, onStatusChange }) {
       toast.success('Status updated')
       onStatusChange(order.id, status)
       onClose()
-    } catch { toast.error('Failed to update') } finally { setSaving(false) }
+    } catch (err) { toast.error(err.response?.data?.message || 'Failed to update') } finally { setSaving(false) }
   }
 
   return (
@@ -83,6 +84,7 @@ function OrderDetail({ order, onClose, onStatusChange }) {
 }
 
 export default function Orders() {
+  const { refreshStats } = useOutletContext()
   const [orders, setOrders] = useState([])
   const [pagination, setPagination] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -118,7 +120,7 @@ export default function Orders() {
     setDeleting(true)
     try {
       await api.delete(`/orders/admin/${deleteTarget.id}`)
-      toast.success('Order deleted'); setDeleteTarget(null); load()
+      toast.success('Order deleted'); setDeleteTarget(null); load(); refreshStats()
     } catch { toast.error('Failed to delete') } finally { setDeleting(false) }
   }
 
@@ -169,7 +171,7 @@ export default function Orders() {
         </>
       )}
 
-      {selected && <OrderDetail order={selected} onClose={() => setSelected(null)} onStatusChange={(id, s) => setOrders(os => os.map(o => o.id === id ? {...o, status:s} : o))} />}
+      {selected && <OrderDetail order={selected} onClose={() => setSelected(null)} onStatusChange={(id, s) => { setOrders(os => os.map(o => o.id === id ? {...o, status:s} : o)); refreshStats() }} />}
       {deleteTarget && <ConfirmDialog title="Delete Order?" message={`Order ${deleteTarget.reference_number} will be permanently deleted.`} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} loading={deleting} />}
     </div>
   )

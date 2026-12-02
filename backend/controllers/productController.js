@@ -1,5 +1,8 @@
 const { pool } = require('../config/db');
 const { success, error } = require('../utils/apiResponse');
+const { HttpError, fail } = require('../utils/httpError');
+const { parsePage, pageInfo } = require('../utils/pagination');
+const { parseBool, parseAmount, parseCount, requiredText, parseList, parseSwatches } = require('../utils/fields');
 const path = require('path');
 const fs = require('fs');
 
@@ -13,11 +16,51 @@ const parseJSON = (val) => {
 const buildImageUrl = (filename, folder = 'products') =>
   `/uploads/${folder}/${filename}`;
 
+const parseObject = (val) => {
+  if (!val) return {};
+  if (typeof val === 'object') return val;
+  try { return JSON.parse(val) || {}; } catch { return {}; }
+};
+
+// Database row -> API shape
+const present = (p) => ({
+  ...p,
+  available_sizes: parseJSON(p.available_sizes),
+  available_colors: parseJSON(p.available_colors),
+  color_swatches: parseObject(p.color_swatches),
+});
+
+const CATEGORIES = ['Clothes', 'Bags', 'Shoes', 'Wrist Watches'];
+
+// Only fields that were actually sent are returned, so an update never wipes the rest.
+const readProductFields = (body) => {
+  const readers = {
+    name: v => requiredText(v, 'Name'),
+    category: v => {
+      if (!CATEGORIES.includes(v)) throw new HttpError(400, 'Choose a valid category');
+      return v;
+    },
+    type: v => v || null,
+    price: v => parseAmount(v, 'Price'),
+    description: v => v || null,
+    stock_quantity: v => parseCount(v, 'Stock quantity'),
+    available_sizes: v => JSON.stringify(parseList(v, 'Sizes')),
+    available_colors: v => JSON.stringify(parseList(v, 'Colours')),
+    color_swatches: v => JSON.stringify(parseSwatches(v)),
+    is_active: v => parseBool(v, 'Active'),
+  };
+  return Object.fromEntries(
+    Object.entries(readers)
+      .filter(([key]) => body[key] !== undefined)
+      .map(([key, read]) => [key, read(body[key])])
+  );
+};
+
 // ── PUBLIC: List products with filters ───────────────────────────────────────
 const getProducts = async (req, res) => {
   try {
-    const { category, minPrice, maxPrice, size, color, search, page = 1, limit = 12 } = req.query;
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const { category, minPrice, maxPrice, size, color, search } = req.query;
+    const paging = parsePage(req.query, 12);
 
     let where = ['p.is_active = 1'];
     const params = [];
@@ -29,6 +72,10 @@ const getProducts = async (req, res) => {
       where.push('(p.name LIKE ? OR p.description LIKE ?)');
       params.push(`%${search}%`, `%${search}%`);
     }
+
+    // Filter in SQL so that totals and page numbers match what is shown
+    if (size) { where.push('JSON_CONTAINS(p.available_sizes, JSON_QUOTE(?))'); params.push(String(size)); }
+    if (color) { where.push('JSON_CONTAINS(p.available_colors, JSON_QUOTE(?))'); params.push(String(color)); }
 
     const whereStr = where.length ? 'WHERE ' + where.join(' AND ') : '';
 
@@ -44,23 +91,10 @@ const getProducts = async (req, res) => {
        ${whereStr}
        ORDER BY p.created_at DESC
        LIMIT ? OFFSET ?`,
-      [...params, parseInt(limit), offset]
+      [...params, paging.limit, paging.offset]
     );
 
-    // Post-filter by size/color (stored as JSON)
-    let products = rows.map(p => ({
-      ...p,
-      available_sizes: parseJSON(p.available_sizes),
-      available_colors: parseJSON(p.available_colors),
-    }));
-
-    if (size) products = products.filter(p => p.available_sizes.includes(size));
-    if (color) products = products.filter(p => p.available_colors.includes(color));
-
-    return success(res, {
-      products,
-      pagination: { total, page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(total / limit) },
-    });
+    return success(res, { products: rows.map(present), pagination: pageInfo(total, paging) });
   } catch (err) {
     console.error(err);
     return error(res, 'Failed to fetch products', 500);
@@ -74,9 +108,7 @@ const getProduct = async (req, res) => {
     const [rows] = await pool.query('SELECT * FROM products WHERE id = ? AND is_active = 1', [id]);
     if (!rows.length) return error(res, 'Product not found', 404);
 
-    const product = rows[0];
-    product.available_sizes = parseJSON(product.available_sizes);
-    product.available_colors = parseJSON(product.available_colors);
+    const product = present(rows[0]);
 
     const [images] = await pool.query(
       'SELECT * FROM product_images WHERE product_id = ? ORDER BY is_primary DESC, sort_order ASC', [id]
@@ -93,11 +125,7 @@ const getProduct = async (req, res) => {
       [product.category, id]
     );
 
-    product.related = related.map(r => ({
-      ...r,
-      available_sizes: parseJSON(r.available_sizes),
-      available_colors: parseJSON(r.available_colors),
-    }));
+    product.related = related.map(present);
 
     return success(res, product);
   } catch (err) {
@@ -109,19 +137,14 @@ const getProduct = async (req, res) => {
 // ── ADMIN: Create product ────────────────────────────────────────────────────
 const createProduct = async (req, res) => {
   try {
-    const { name, category, type, price, description, stock_quantity, available_sizes, available_colors } = req.body;
+    const { name, category, price } = req.body;
+    if (!name || !category || !price) throw new HttpError(400, 'Name, category, and price are required');
 
-    if (!name || !category || !price) return error(res, 'Name, category, and price are required', 400);
+    const fields = readProductFields({
+      stock_quantity: 0, available_sizes: [], available_colors: [], ...req.body,
+    });
 
-    const sizes = typeof available_sizes === 'string' ? available_sizes : JSON.stringify(available_sizes || []);
-    const colors = typeof available_colors === 'string' ? available_colors : JSON.stringify(available_colors || []);
-
-    const [result] = await pool.query(
-      `INSERT INTO products (name, category, type, price, description, stock_quantity, available_sizes, available_colors)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [name, category, type || null, parseFloat(price), description || null, parseInt(stock_quantity) || 0, sizes, colors]
-    );
-
+    const [result] = await pool.query('INSERT INTO products SET ?', [fields]);
     const productId = result.insertId;
 
     // Handle uploaded images
@@ -139,10 +162,9 @@ const createProduct = async (req, res) => {
     }
 
     const [newProduct] = await pool.query('SELECT * FROM products WHERE id = ?', [productId]);
-    return success(res, newProduct[0], 'Product created successfully', 201);
+    return success(res, present(newProduct[0]), 'Product created successfully', 201);
   } catch (err) {
-    console.error(err);
-    return error(res, 'Failed to create product', 500);
+    return fail(res, err, 'Failed to create product');
   }
 };
 
@@ -150,32 +172,25 @@ const createProduct = async (req, res) => {
 const updateProduct = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, category, type, price, description, stock_quantity, available_sizes, available_colors, is_active } = req.body;
-
     const [existing] = await pool.query('SELECT id FROM products WHERE id = ?', [id]);
-    if (!existing.length) return error(res, 'Product not found', 404);
+    if (!existing.length) throw new HttpError(404, 'Product not found');
 
-    const sizes = typeof available_sizes === 'string' ? available_sizes : JSON.stringify(available_sizes || []);
-    const colors = typeof available_colors === 'string' ? available_colors : JSON.stringify(available_colors || []);
-
-    await pool.query(
-      `UPDATE products SET name=?, category=?, type=?, price=?, description=?, stock_quantity=?,
-       available_sizes=?, available_colors=?, is_active=? WHERE id=?`,
-      [name, category, type || null, parseFloat(price), description || null,
-       parseInt(stock_quantity) || 0, sizes, colors, is_active !== undefined ? is_active : 1, id]
-    );
+    const fields = readProductFields(req.body || {});
+    if (Object.keys(fields).length) {
+      await pool.query('UPDATE products SET ? WHERE id = ?', [fields, id]);
+    }
 
     // Handle new images if uploaded
     if (req.files && req.files.length > 0) {
-      // Check if product already has a primary
-      const [existingImages] = await pool.query('SELECT id FROM product_images WHERE product_id = ?', [id]);
-      const hasPrimary = existingImages.length > 0;
+      const [images] = await pool.query('SELECT is_primary, sort_order FROM product_images WHERE product_id = ?', [id]);
+      const hasPrimary = images.some(i => i.is_primary);
+      const lastOrder = Math.max(0, ...images.map(i => i.sort_order));
 
       const imageValues = req.files.map((file, i) => [
         id,
         buildImageUrl(file.filename),
         !hasPrimary && i === 0 ? 1 : 0,
-        existingImages.length + i + 1,
+        lastOrder + i + 1,
       ]);
       await pool.query(
         'INSERT INTO product_images (product_id, image_url, is_primary, sort_order) VALUES ?',
@@ -184,10 +199,9 @@ const updateProduct = async (req, res) => {
     }
 
     const [updated] = await pool.query('SELECT * FROM products WHERE id = ?', [id]);
-    return success(res, { ...updated[0], available_sizes: parseJSON(updated[0].available_sizes), available_colors: parseJSON(updated[0].available_colors) }, 'Product updated successfully');
+    return success(res, present(updated[0]), 'Product updated successfully');
   } catch (err) {
-    console.error(err);
-    return error(res, 'Failed to update product', 500);
+    return fail(res, err, 'Failed to update product');
   }
 };
 
@@ -198,6 +212,9 @@ const deleteProduct = async (req, res) => {
     // Get images to delete files
     const [images] = await pool.query('SELECT image_url FROM product_images WHERE product_id = ?', [id]);
     
+    const [[{ ordered }]] = await pool.query('SELECT COUNT(*) AS ordered FROM order_items WHERE product_id = ?', [id]);
+    if (ordered) return error(res, 'This product is on an order, so it cannot be deleted. Hide it instead.', 409);
+
     await pool.query('DELETE FROM products WHERE id = ?', [id]);
 
     // Delete image files from disk
@@ -259,8 +276,8 @@ const setPrimaryImage = async (req, res) => {
 // ── ADMIN: Get all products (including inactive) ──────────────────────────────
 const adminGetProducts = async (req, res) => {
   try {
-    const { category, search, page = 1, limit = 20 } = req.query;
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const { category, search } = req.query;
+    const paging = parsePage(req.query, 20);
     let where = [];
     const params = [];
 
@@ -275,17 +292,10 @@ const adminGetProducts = async (req, res) => {
        FROM products p
        LEFT JOIN product_images pi ON pi.product_id = p.id AND pi.is_primary = 1
        ${whereStr} ORDER BY p.created_at DESC LIMIT ? OFFSET ?`,
-      [...params, parseInt(limit), offset]
+      [...params, paging.limit, paging.offset]
     );
 
-    return success(res, {
-      products: rows.map(p => ({
-        ...p,
-        available_sizes: parseJSON(p.available_sizes),
-        available_colors: parseJSON(p.available_colors),
-      })),
-      pagination: { total: countRows[0].total, page: parseInt(page), limit: parseInt(limit) },
-    });
+    return success(res, { products: rows.map(present), pagination: pageInfo(countRows[0].total, paging) });
   } catch (err) {
     return error(res, 'Failed to fetch products', 500);
   }
@@ -298,7 +308,7 @@ const adminGetProduct = async (req, res) => {
     const [rows] = await pool.query('SELECT * FROM products WHERE id = ?', [id]);
     if (!rows.length) return error(res, 'Product not found', 404);
 
-    const product = { ...rows[0], available_sizes: parseJSON(rows[0].available_sizes), available_colors: parseJSON(rows[0].available_colors) };
+    const product = present(rows[0]);
     const [images] = await pool.query('SELECT * FROM product_images WHERE product_id = ? ORDER BY is_primary DESC, sort_order ASC', [id]);
     product.images = images;
 

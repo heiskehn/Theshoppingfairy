@@ -1,14 +1,39 @@
 const { pool } = require('../config/db');
 const { success, error } = require('../utils/apiResponse');
 const { generateReference } = require('../utils/generateReference');
+const { HttpError, fail } = require('../utils/httpError');
+const { parsePage, pageInfo } = require('../utils/pagination');
+const { parseBool, parseAmount, requiredText } = require('../utils/fields');
 const path = require('path');
 const fs = require('fs');
+
+const isWebLink = (value) => /^https?:\/\//i.test(value);
+
+// Only fields that were actually sent are returned, so an update never wipes the rest.
+const readStoreProductFields = (body) => {
+  const readers = {
+    name: v => requiredText(v, 'Name'),
+    store_name: v => requiredText(v, 'Store name'),
+    store_link: v => {
+      if (v && !isWebLink(v)) throw new HttpError(400, 'Store link must start with http:// or https://');
+      return v || null;
+    },
+    category: v => v || null,
+    estimated_price: v => (v === '' || v === null || v === 'null' ? null : parseAmount(v, 'Estimated price')),
+    is_active: v => parseBool(v, 'Active'),
+  };
+  return Object.fromEntries(
+    Object.entries(readers)
+      .filter(([key]) => body[key] !== undefined)
+      .map(([key, read]) => [key, read(body[key])])
+  );
+};
 
 // ── PUBLIC ────────────────────────────────────────────────────────────────────
 const getOtherStoreProducts = async (req, res) => {
   try {
-    const { category, search, page = 1, limit = 12 } = req.query;
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const { category, search } = req.query;
+    const paging = parsePage(req.query, 12);
     let where = ['is_active = 1'];
     const params = [];
 
@@ -19,13 +44,10 @@ const getOtherStoreProducts = async (req, res) => {
     const [countRows] = await pool.query(`SELECT COUNT(*) as total FROM other_store_products ${whereStr}`, params);
     const [rows] = await pool.query(
       `SELECT * FROM other_store_products ${whereStr} ORDER BY created_at DESC LIMIT ? OFFSET ?`,
-      [...params, parseInt(limit), offset]
+      [...params, paging.limit, paging.offset]
     );
 
-    return success(res, {
-      products: rows,
-      pagination: { total: countRows[0].total, page: parseInt(page), limit: parseInt(limit) },
-    });
+    return success(res, { products: rows, pagination: pageInfo(countRows[0].total, paging) });
   } catch (err) {
     return error(res, 'Failed to fetch store products', 500);
   }
@@ -81,11 +103,10 @@ const submitOtherStoreRequest = async (req, res) => {
 // ── ADMIN ─────────────────────────────────────────────────────────────────────
 const adminGetOtherStoreProducts = async (req, res) => {
   try {
-    const { page = 1, limit = 20 } = req.query;
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const paging = parsePage(req.query, 20);
     const [countRows] = await pool.query('SELECT COUNT(*) as total FROM other_store_products');
-    const [rows] = await pool.query('SELECT * FROM other_store_products ORDER BY created_at DESC LIMIT ? OFFSET ?', [parseInt(limit), offset]);
-    return success(res, { products: rows, pagination: { total: countRows[0].total, page: parseInt(page), limit: parseInt(limit) } });
+    const [rows] = await pool.query('SELECT * FROM other_store_products ORDER BY created_at DESC LIMIT ? OFFSET ?', [paging.limit, paging.offset]);
+    return success(res, { products: rows, pagination: pageInfo(countRows[0].total, paging) });
   } catch (err) {
     return error(res, 'Failed to fetch products', 500);
   }
@@ -93,48 +114,42 @@ const adminGetOtherStoreProducts = async (req, res) => {
 
 const createOtherStoreProduct = async (req, res) => {
   try {
-    const { name, store_name, store_link, category, estimated_price } = req.body;
-    if (!name || !store_name) return error(res, 'Name and store name are required', 400);
+    const { name, store_name } = req.body;
+    if (!name || !store_name) throw new HttpError(400, 'Name and store name are required');
 
-    const image_url = req.file ? `/uploads/other-stores/${req.file.filename}` : null;
+    const fields = readStoreProductFields(req.body);
+    fields.image_url = req.file ? `/uploads/other-stores/${req.file.filename}` : null;
 
-    const [result] = await pool.query(
-      'INSERT INTO other_store_products (name, store_name, store_link, image_url, category, estimated_price) VALUES (?, ?, ?, ?, ?, ?)',
-      [name, store_name, store_link || null, image_url, category || null, estimated_price ? parseFloat(estimated_price) : null]
-    );
-
+    const [result] = await pool.query('INSERT INTO other_store_products SET ?', [fields]);
     const [newProduct] = await pool.query('SELECT * FROM other_store_products WHERE id = ?', [result.insertId]);
     return success(res, newProduct[0], 'Product created', 201);
   } catch (err) {
-    return error(res, 'Failed to create product', 500);
+    return fail(res, err, 'Failed to create product');
   }
 };
 
 const updateOtherStoreProduct = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, store_name, store_link, category, estimated_price, is_active } = req.body;
     const [existing] = await pool.query('SELECT * FROM other_store_products WHERE id = ?', [id]);
-    if (!existing.length) return error(res, 'Product not found', 404);
+    if (!existing.length) throw new HttpError(404, 'Product not found');
 
-    let image_url = existing[0].image_url;
-    if (req.file) {
-      if (image_url) {
-        const oldPath = path.join('.', image_url);
-        if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
-      }
-      image_url = `/uploads/other-stores/${req.file.filename}`;
+    const fields = readStoreProductFields(req.body || {});
+    if (req.file) fields.image_url = `/uploads/other-stores/${req.file.filename}`;
+
+    if (Object.keys(fields).length) {
+      await pool.query('UPDATE other_store_products SET ? WHERE id = ?', [fields, id]);
     }
-
-    await pool.query(
-      'UPDATE other_store_products SET name=?, store_name=?, store_link=?, image_url=?, category=?, estimated_price=?, is_active=? WHERE id=?',
-      [name, store_name, store_link || null, image_url, category || null, estimated_price ? parseFloat(estimated_price) : null, is_active !== undefined ? is_active : 1, id]
-    );
+    // Remove the old picture only after the new one is saved
+    if (req.file && existing[0].image_url) {
+      const oldPath = path.join('.', existing[0].image_url);
+      if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+    }
 
     const [updated] = await pool.query('SELECT * FROM other_store_products WHERE id = ?', [id]);
     return success(res, updated[0], 'Product updated');
   } catch (err) {
-    return error(res, 'Failed to update product', 500);
+    return fail(res, err, 'Failed to update product');
   }
 };
 
@@ -156,8 +171,8 @@ const deleteOtherStoreProduct = async (req, res) => {
 // ── ADMIN: Other store requests ───────────────────────────────────────────────
 const adminGetRequests = async (req, res) => {
   try {
-    const { status, urgency, page = 1, limit = 20 } = req.query;
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const { status, urgency } = req.query;
+    const paging = parsePage(req.query, 20);
     let where = [];
     const params = [];
     if (status) { where.push('status = ?'); params.push(status); }
@@ -167,9 +182,9 @@ const adminGetRequests = async (req, res) => {
     const [countRows] = await pool.query(`SELECT COUNT(*) as total FROM other_store_requests ${whereStr}`, params);
     const [rows] = await pool.query(
       `SELECT * FROM other_store_requests ${whereStr} ORDER BY created_at DESC LIMIT ? OFFSET ?`,
-      [...params, parseInt(limit), offset]
+      [...params, paging.limit, paging.offset]
     );
-    return success(res, { requests: rows, pagination: { total: countRows[0].total, page: parseInt(page), limit: parseInt(limit) } });
+    return success(res, { requests: rows, pagination: pageInfo(countRows[0].total, paging) });
   } catch (err) {
     return error(res, 'Failed to fetch requests', 500);
   }

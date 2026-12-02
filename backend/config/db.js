@@ -24,4 +24,20 @@ const testConnection = async () => {
   }
 };
 
-module.exports = { pool, testConnection };
+// Runs `work` inside a transaction and always returns the connection to the pool.
+const withTransaction = async (work) => {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const result = await work(connection);
+    await connection.commit();
+    return result;
+  } catch (err) {
+    await connection.rollback();
+    throw err;
+  } finally {
+    connection.release();
+  }
+};
+
+module.exports = { pool, testConnection, withTransaction };

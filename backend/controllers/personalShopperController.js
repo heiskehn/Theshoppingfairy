@@ -1,6 +1,7 @@
 const { pool } = require('../config/db');
 const { success, error } = require('../utils/apiResponse');
 const { generateReference } = require('../utils/generateReference');
+const { parsePage, pageInfo } = require('../utils/pagination');
 
 // ── PUBLIC: Submit personal shopper request ───────────────────────────────────
 const submitRequest = async (req, res) => {
@@ -10,6 +11,10 @@ const submitRequest = async (req, res) => {
 
     if (!full_name || !email || !phone || !delivery_address || !city || !state || !what_they_want) {
       return error(res, 'Please fill in all required fields', 400);
+    }
+
+    if (product_link && !/^https?:\/\//i.test(product_link)) {
+      return error(res, 'Product link must start with http:// or https://', 400);
     }
 
     const reference_number = generateReference();
@@ -36,8 +41,8 @@ const submitRequest = async (req, res) => {
 // ── ADMIN: Get all personal shopper requests ──────────────────────────────────
 const adminGetRequests = async (req, res) => {
   try {
-    const { status, urgency, page = 1, limit = 20 } = req.query;
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const { status, urgency } = req.query;
+    const paging = parsePage(req.query, 20);
     let where = [];
     const params = [];
 
@@ -48,10 +53,10 @@ const adminGetRequests = async (req, res) => {
     const [countRows] = await pool.query(`SELECT COUNT(*) as total FROM personal_shopper_requests ${whereStr}`, params);
     const [rows] = await pool.query(
       `SELECT * FROM personal_shopper_requests ${whereStr} ORDER BY created_at DESC LIMIT ? OFFSET ?`,
-      [...params, parseInt(limit), offset]
+      [...params, paging.limit, paging.offset]
     );
 
-    return success(res, { requests: rows, pagination: { total: countRows[0].total, page: parseInt(page), limit: parseInt(limit) } });
+    return success(res, { requests: rows, pagination: pageInfo(countRows[0].total, paging) });
   } catch (err) {
     return error(res, 'Failed to fetch requests', 500);
   }

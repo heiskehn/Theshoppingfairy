@@ -1,18 +1,10 @@
 -- ============================================================
 -- THE SHOPPING FAIRY - Seed Data
 -- Run this AFTER schema.sql
--- Default admin password: Admin@2024 (bcrypt hashed)
--- CHANGE THIS PASSWORD after first login!
+-- Create the admin account separately: node utils/createAdmin.js
 -- ============================================================
 
 USE theshoppingfairy;
-
--- Default admin (password: Admin@2024)
-INSERT INTO admins (username, email, password_hash) VALUES (
-  'admin',
-  'admin@theshoppingfairy.com',
-  '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMdv5pZ5Q6KTGmjgZ4FqFXYOSa'
-) ON DUPLICATE KEY UPDATE username = username;
 
 -- Sample products
 INSERT INTO products (name, category, type, price, description, stock_quantity, available_sizes, available_colors) VALUES
